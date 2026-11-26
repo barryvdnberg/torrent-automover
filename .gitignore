@@ -1,0 +1,28 @@
+# .NET build output
+**/bin/
+**/obj/
+
+# Published deployment output
+/dotnet/publish/
+
+# Runtime data and logs
+/data/
+/logs/
+
+# secrets / configs
+appsettings.json
+appsettings.*.json
+!appsettings.example.json
+series-mappings.json
+state.json
+.env
+.env.*
+!.env.example
+*.local.json
+
+# OS / IDE
+.vs/
+.vscode/
+.idea/
+*.user/
+*.suo
