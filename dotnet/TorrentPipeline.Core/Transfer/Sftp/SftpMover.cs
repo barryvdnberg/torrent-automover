@@ -82,7 +82,9 @@ public sealed class SftpMover
                 : "/";
 
             EnsureRemoteDirectory(_client, fullRemoteDir);
-            var olderCopies = FindAlternateProviderCopies(fullRemoteDir, remotePath[(lastSlashIndex + 1)..]);
+            string[] olderCopies = SftpConfig.Current.ReplaceOtherProviderCopies
+                ? FindAlternateProviderCopies(fullRemoteDir, remotePath[(lastSlashIndex + 1)..])
+                : [];
 
             using (var fileStream = File.OpenRead(localPath))
             {

@@ -15,4 +15,5 @@ public class SftpConfig
     public string PrivateKeyPath { get; set; } = string.Empty;
     public string Passphrase { get; set; } = string.Empty;
     public string RemoteBasePath { get; set; } = string.Empty;
+    public bool ReplaceOtherProviderCopies { get; set; } = true;
 }

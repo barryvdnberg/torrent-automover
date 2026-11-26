@@ -4,7 +4,7 @@ Torrent Automover is a .NET 8 command-line tool for organizing completed Deluge 
 
 1. Deluge calls `deluge-hook.sh` with the torrent ID, name, and download directory.
 2. The CLI uses the download path to identify a category (`series`, `movies`, or `other`). It copies matched files to the completed tree and unmatched files to the failed tree. The original download stays in place for seeding.
-3. A separate `scan-series` job uploads staged files under `CompletedPath/series`. Each upload uses a temporary `.part` name, checks the remote file size, and renames the file on the SFTP server before removing its local staged copy.
+3. A separate `scan-series` job uploads staged files under `CompletedPath/series`. Each upload uses a temporary `.part` name, checks the remote file size, and renames the file on the SFTP server before removing its local staged copy. By default, once the new file is in place, the uploader removes older provider copies in the same remote folder with the same filename and extension after the `[Provider]` prefix.
 
 For example, an episode can end up at `completed/series/Example Series/Season 01/[ExampleGroup] Example Series S01E001.mkv`. The SFTP job preserves the folders beneath `completed/series`. The filename rules are episode-oriented, including when the download is in the `movies` or `other` category.
 
@@ -50,6 +50,9 @@ The CLI reads `PIPELINE_*` environment variables after an optional `appsettings.
 | `PIPELINE_Sftp__Host`, `PIPELINE_Sftp__Port`, `PIPELINE_Sftp__Username` | SFTP endpoint for uploads. The sample uses port 22. Set the port explicitly if your server uses a different one. |
 | `PIPELINE_Sftp__PrivateKeyPath`, `PIPELINE_Sftp__Passphrase` | Key path on the machine running the CLI, with optional passphrase for an encrypted key. A leading `~/` resolves to the CLI user's home. |
 | `PIPELINE_Sftp__RemoteBasePath` | Absolute library path on the SFTP server. |
+| `PIPELINE_Sftp__ReplaceOtherProviderCopies` | Defaults to `true`. Set to `false` to keep other provider copies in the same folder. An upload to the exact same filename can still replace that file. |
+
+Set `PIPELINE_Sftp__ReplaceOtherProviderCopies=false` in your local deployment `.env` and run `bash deploy.sh` to disable it on the server. Deployment writes the setting to `app/.env` automatically. For a local JSON configuration, use `"ReplaceOtherProviderCopies": false` in the `Sftp` section.
 
 Use absolute runtime paths for a deployment. The deploying SSH connection and the app's media upload connection are configured independently. Keep private keys outside this checkout. The deployment sends the key path and, if configured, its passphrase. Install the key itself separately on the Linux host.
 
