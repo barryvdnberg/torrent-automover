@@ -1,5 +1,6 @@
 namespace TorrentPipeline.Core.Transfer;
 
+using TorrentPipeline.Core.Log;
 using TorrentPipeline.Core.Pipeline;
 
 using Logger = TransferLogger;
@@ -8,6 +9,10 @@ public class ScanSeries
 {
     public static void Scan()
     {
+        // Serialize scans so overlapping jobs cannot remove each other's newly uploaded copies.
+        var lockPath = Path.Combine(LogConfig.Current.LogPath, "scan-series.lock");
+        using var scanLock = new FileStream(lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+
         var basePath = Path.Combine(PipelineConfig.Current.CompletedPath, "series");
 
         string[] episodes = [..Directory.GetFiles(basePath, "*", SearchOption.AllDirectories)

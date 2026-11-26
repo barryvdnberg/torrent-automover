@@ -1,6 +1,7 @@
 namespace TorrentPipeline.Core.Transfer.Sftp;
 
 using Renci.SshNet;
+using Renci.SshNet.Common;
 using Logger = TransferLogger;
 using EventHandlers;
 /// <summary>
@@ -81,6 +82,7 @@ public sealed class SftpMover
                 : "/";
 
             EnsureRemoteDirectory(_client, fullRemoteDir);
+            var olderCopies = FindAlternateProviderCopies(fullRemoteDir, remotePath[(lastSlashIndex + 1)..]);
 
             using (var fileStream = File.OpenRead(localPath))
             {
@@ -99,6 +101,7 @@ public sealed class SftpMover
             VerifyTransferSize(_client, currentFile, remoteTempPath);
 
             AtomicRename(_client, remoteTempPath, remotePath);
+            RemoveAlternateProviderCopies(olderCopies);
             
             UploadCompleted?.Invoke(null, new UploadEventArgs(currentFile, remotePath));
 
@@ -111,6 +114,53 @@ public sealed class SftpMover
     }
 
     
+
+    private string[] FindAlternateProviderCopies(string directory, string fileName)
+    {
+        var providerEnd = FindProviderTagEnd(fileName);
+        if (providerEnd < 0)
+        {
+            return [];
+        }
+
+        return _client.ListDirectory(directory)
+            .Where(file => file.IsRegularFile && HasDifferentProvider(file.Name, fileName, providerEnd))
+            .Select(file => file.FullName)
+            .ToArray();
+    }
+
+    private static bool HasDifferentProvider(string candidate, string fileName, int providerEnd)
+    {
+        var candidateProviderEnd = FindProviderTagEnd(candidate);
+        return candidateProviderEnd >= 0
+            && candidate.AsSpan(candidateProviderEnd + 2).SequenceEqual(fileName.AsSpan(providerEnd + 2))
+            && !candidate.AsSpan(1, candidateProviderEnd - 1)
+                .Equals(fileName.AsSpan(1, providerEnd - 1), StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static int FindProviderTagEnd(string fileName)
+    {
+        var end = fileName.IndexOf(']');
+        return fileName.StartsWith('[') && end > 1 && end + 2 < fileName.Length && fileName[end + 1] == ' '
+            ? end
+            : -1;
+    }
+
+    private void RemoveAlternateProviderCopies(string[] olderCopies)
+    {
+        foreach (var path in olderCopies)
+        {
+            try
+            {
+                _client.DeleteFile(path);
+                Logger.Info("Removed previous provider copy {0}", path);
+            }
+            catch (SftpPathNotFoundException)
+            {
+                // The copy was already removed after the directory was listed.
+            }
+        }
+    }
 
     private void RemoveLocalFile(string filePath)
     {
